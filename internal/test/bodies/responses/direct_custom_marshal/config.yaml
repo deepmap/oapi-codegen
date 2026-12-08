@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../../configuration-schema.json
+package: responsesdirectcustommarshal
+output: direct_custom_marshal.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true

@@ -94,7 +94,7 @@
                 {{$hasBodyVar := or ($hasHeaders) (not $fixedStatusCode) (not .CanUseDirectResponseType)}}
                 {{if .IsJSON -}}
                     {{/* See strict-interface.tmpl: encode a $ref response's embedded envelope, not the wrapper. */ -}}
-                    return ctx.JSON(&{{if $hasBodyVar}}response.Body{{else if $isRef}}response.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{else}}response{{end}})
+                    return ctx.JSON({{if $hasBodyVar}}&response.Body{{else if $isRef}}&response.{{$ref | withoutPkgName}}{{.NameTagOrContentType}}Response{{else if .Schema.DeclaredInOtherPackage}}{{.Schema.TypeDecl}}(response){{else}}&response{{end}})
                 {{else if .IsText -}}
                     _, err := ctx.WriteString(fmt.Sprint({{if $hasBodyVar}}response.Body{{else}}response{{end}}))
                     return err

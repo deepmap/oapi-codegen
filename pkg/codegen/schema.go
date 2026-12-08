@@ -246,6 +246,18 @@ func (s Schema) HasCustomMarshalJSONForRequestBody() bool {
 	return s.generatesMarshalJSON()
 }
 
+// DeclaredInOtherPackage reports whether the Go type this schema position
+// resolves to is spelled with a package qualifier (time.Time for a date-time
+// string, or an x-go-type from another package). Such a type can carry its own
+// MarshalJSON that oapi-codegen did not generate, so a strict-server response
+// envelope declared over it as a defined type (which has an empty method set)
+// has to marshal the converted underlying value to keep that method.
+func (s Schema) DeclaredInOtherPackage() bool {
+	decl := s.TypeDecl()
+	// An inline struct or interface only mentions other packages in its fields.
+	return strings.Contains(decl, ".") && !strings.ContainsAny(decl, "{")
+}
+
 func (s Schema) TypeDecl() string {
 	if s.IsRef() {
 		return s.RefType

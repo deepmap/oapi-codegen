@@ -333,7 +333,7 @@ type GetOtherExample407JSONResponse uuid.UUID
 func (response GetOtherExample407JSONResponse) VisitGetOtherExampleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, uuid.UUID(response)); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -347,7 +347,7 @@ type GetOtherExample408JSONResponse support.GenericResponse[string]
 func (response GetOtherExample408JSONResponse) VisitGetOtherExampleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, support.GenericResponse[string](response)); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")

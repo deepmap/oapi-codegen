@@ -1,0 +1,29 @@
+openapi: "3.0.3"
+info:
+  title: Strict direct JSON responses keep MarshalJSON
+  version: "1.0.0"
+paths:
+  /event:
+    get:
+      operationId: getEvent
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                x-go-type: custom.Event
+                x-go-type-import:
+                  path: github.com/oapi-codegen/oapi-codegen/v2/internal/test/bodies/responses/direct_custom_marshal/custom
+  /time:
+    get:
+      operationId: getTime
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: string
+                format: date-time

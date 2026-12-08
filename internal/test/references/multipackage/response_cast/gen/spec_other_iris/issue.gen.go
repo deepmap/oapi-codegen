@@ -172,7 +172,7 @@ func (response GetOtherExample407JSONResponse) VisitGetOtherExampleResponse(ctx 
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(407)
 
-	return ctx.JSON(&response)
+	return ctx.JSON(uuid.UUID(response))
 }
 
 type GetOtherExample408JSONResponse support.GenericResponse[string]
@@ -181,7 +181,7 @@ func (response GetOtherExample408JSONResponse) VisitGetOtherExampleResponse(ctx 
 	ctx.ResponseWriter().Header().Set("Content-Type", "application/json")
 	ctx.StatusCode(408)
 
-	return ctx.JSON(&response)
+	return ctx.JSON(support.GenericResponse[string](response))
 }
 
 type GetOtherExample409ApplicationoctetStreamResponse struct {
