@@ -225,12 +225,83 @@ func TestPortJSONRoundTrip(t *testing.T) {
 // ----------------------------------------------------------------------------
 
 // A scalar `const` schema produces a typed alias and a singleton constant.
-// Compile-time check: `Active` is declared as `const Active Status = "active"`,
-// so type inference gives `s` the type `Status`.
+// Compile-time check: `StatusActive` is declared as
+// `const StatusActive Status = "active"`, so type inference gives `s`
 func TestStatusConstSchema(t *testing.T) {
-	s := Active
+	s := StatusActive
 	assert.Equal(t, "active", string(s))
-	assert.True(t, s.Valid(), "Active should be a valid Status enum member")
+	assert.True(t, s.Valid(), "StatusActive should be a valid Status enum member")
+}
+
+// Standalone typeless `const` schemas (issue #2567): the scalar type is
+// inferred from the const kind, so each generates the same typed newtype
+// plus singleton constant as its explicitly typed equivalent. Compile-time
+// check: the constants are declared with the newtype, so `s := StringConstActive`
+// gives `s` type StringConst, and `string(s)` converts back.
+func TestTypelessStringConst(t *testing.T) {
+	s := StringConstActive
+	assert.Equal(t, "active", string(s))
+	assert.True(t, s.Valid(), "StringConstActive should be a valid StringConst")
+
+	data, err := json.Marshal(s)
+	require.NoError(t, err)
+	assert.JSONEq(t, `"active"`, string(data))
+}
+
+func TestTypelessIntegerConst(t *testing.T) {
+	s := N0
+	assert.Equal(t, 0, int(s))
+	assert.True(t, s.Valid())
+
+	data, err := json.Marshal(s)
+	require.NoError(t, err)
+	assert.JSONEq(t, `0`, string(data))
+}
+
+func TestTypelessBooleanConst(t *testing.T) {
+	s := False
+	assert.Equal(t, false, bool(s))
+	assert.True(t, s.Valid())
+
+	data, err := json.Marshal(s)
+	require.NoError(t, err)
+	assert.JSONEq(t, `false`, string(data))
+}
+
+func TestTypelessNumberConst(t *testing.T) {
+	s := N15
+	assert.Equal(t, float32(1.5), float32(s))
+	assert.True(t, s.Valid())
+
+	data, err := json.Marshal(s)
+	require.NoError(t, err)
+	assert.JSONEq(t, `1.5`, string(data))
+}
+
+// A typeless integer const past the int32 range widens to int64, like the
+// enum-via-oneOf inference: the underlying kind is the assertion.
+func TestTypelessBigIntegerConstWidensToInt64(t *testing.T) {
+	assert.Equal(t, reflect.Int64, reflect.TypeOf(BigIntegerConst(0)).Kind())
+	assert.Equal(t, int64(5000000000), int64(N5e09))
+}
+
+// Typeless consts in property position infer the same way: ConstHolder's
+// fields are pointers to hoisted typed enums, not `any`.
+func TestConstHolderPropertiesInferTypes(t *testing.T) {
+	status := ConstHolderStatusActive
+	count := ConstHolderCount(42)
+	h := ConstHolder{Status: &status, Count: &count}
+	assert.Equal(t, "active", string(*h.Status))
+	assert.Equal(t, 42, int(*h.Count))
+	assert.True(t, status.Valid())
+	assert.True(t, count.Valid())
+}
+
+// A non-scalar (array) const has no Go scalar type to infer; ArrayConst
+// keeps the generic `any` alias, so any value is directly assignable.
+func TestArrayConstStaysAny(t *testing.T) {
+	var v ArrayConst = []any{1, 2, 3}
+	assert.Equal(t, []any{1, 2, 3}, v)
 }
 
 // `examples:` on a property surfaces in the generated field's Go doc comment.

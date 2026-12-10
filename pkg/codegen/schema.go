@@ -1072,6 +1072,44 @@ func inferEnumViaOneOfType(refs openapi3.SchemaRefs) (*openapi3.Types, string, b
 	return &openapi3.Types{family}, format, true
 }
 
+// inferTypeFromConst reports whether a typeless 3.1 `const` schema
+// should take its type from the const value, and if so, the inferred
+// type and format. It mirrors inferEnumViaOneOfType for the standalone
+// `const` spelling (issue #2567):
+//
+//	Name:
+//	  const: active   # no `type:`
+//
+// Without inference such a schema falls into the generic-schema branch
+// in generateGoSchema and generates `any`, losing the scalar type and
+// the singleton-enum support its explicitly typed equivalent gets.
+// The inference only rewrites the schema copy handed to type resolution
+// downstream: callers keep their original schema untouched.
+//
+// It reports false -- leaving the schema as-is -- when there is no
+// scalar const to read a family off: a non-scalar const (array,
+// object, null), an inexact integer at or beyond 2^53, or a schema
+// that already declares a `type`. A typeless integer const wide enough
+// to need `int64` gets that format, matching the enum-via-oneOf
+// widening; a fractional const is a `number` and follows the number
+// type mapping.
+func inferTypeFromConst(schema *openapi3.Schema) (family, format string, ok bool) {
+	if !globalState.is31 || schema == nil || schema.Const == nil || schema.Type != nil {
+		return "", "", false
+	}
+	family, format, ok = constScalarFamily(schema.Const)
+	if !ok {
+		return "", "", false
+	}
+	// An integer const the parser could not carry faithfully must not be
+	// guessed at: it keeps the generic `any` lowering instead of baking in
+	// a rounded value. See checkIntegerConstsExact for the bound.
+	if f, isFloat := schema.Const.(float64); isFloat && family == "integer" && !constIsExactInteger(f) {
+		return "", "", false
+	}
+	return family, format, true
+}
+
 // constScalarFamily classifies one `const` value into the OpenAPI scalar
 // family it belongs to, plus the integer `format` needed to hold it ("" when
 // the default Go int is wide enough). It reports false for values that are
@@ -1554,6 +1592,20 @@ func generateGoSchema(ctx genContext, sref *openapi3.SchemaRef, path []string) (
 			outSchema.RefType = typeName
 		}
 		return outSchema, nil
+	}
+
+	// OpenAPI 3.1 standalone `const` without `type` (issue #2567): infer
+	// the scalar type from the const value, via a shallow copy, so the
+	// schema takes the scalar const/enum path below instead of falling
+	// into the generic `any` branch. Non-scalar consts are left as-is.
+	if family, format, inferred := inferTypeFromConst(schema); inferred {
+		cp := *schema
+		cp.Type = &openapi3.Types{family}
+		if cp.Format == "" {
+			cp.Format = format
+		}
+		schema = &cp
+		outSchema.OAPISchema = schema
 	}
 
 	// Schema type and format, eg. string / binary. In OpenAPI 3.1, `type`

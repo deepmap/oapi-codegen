@@ -788,6 +788,56 @@ func TestInferEnumViaOneOfType(t *testing.T) {
 	}
 }
 
+// inferTypeFromConst reads the type of a standalone typeless `const`
+// schema off its const value (issue #2567). It must not fire on schemas
+// that already declare a type, on non-scalars, or on integers the parser
+// could not carry faithfully.
+func TestInferTypeFromConst(t *testing.T) {
+	// inferTypeFromConst is gated on the 3.1 document flag.
+	oldIs31 := globalState.is31
+	globalState.is31 = true
+	t.Cleanup(func() { globalState.is31 = oldIs31 })
+
+	for _, tc := range []struct {
+		name       string
+		in         *openapi3.Schema
+		wantFamily string
+		wantFormat string
+		ok         bool
+	}{
+		{name: "string", in: &openapi3.Schema{Const: "active"}, wantFamily: "string", ok: true},
+		{name: "empty string", in: &openapi3.Schema{Const: ""}, wantFamily: "string", ok: true},
+		{name: "bool", in: &openapi3.Schema{Const: false}, wantFamily: "boolean", ok: true},
+		{name: "fractional is a number", in: &openapi3.Schema{Const: 1.5}, wantFamily: "number", ok: true},
+		{name: "whole is an integer", in: &openapi3.Schema{Const: float64(0)}, wantFamily: "integer", ok: true},
+		{name: "past int32 widens to int64", in: &openapi3.Schema{Const: float64(5_000_000_000)}, wantFamily: "integer", wantFormat: "int64", ok: true},
+
+		{name: "declared type wins", in: &openapi3.Schema{Const: "active", Type: &openapi3.Types{"string"}}},
+		{name: "no const", in: &openapi3.Schema{}},
+		{name: "nil schema", in: nil},
+		{name: "object const has no scalar family", in: &openapi3.Schema{Const: map[string]any{"a": 1}}},
+		{name: "array const has no scalar family", in: &openapi3.Schema{Const: []any{1, 2}}},
+		{name: "null const has no scalar family", in: &openapi3.Schema{Const: nil}},
+		{name: "inexact integer is not guessed", in: &openapi3.Schema{Const: float64(1 << 53)}},
+		{name: "uint64 max arrives inexact", in: &openapi3.Schema{Const: float64(18446744073709551615)}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			family, format, ok := inferTypeFromConst(tc.in)
+			assert.Equal(t, tc.ok, ok)
+			assert.Equal(t, tc.wantFamily, family)
+			assert.Equal(t, tc.wantFormat, format)
+		})
+	}
+
+	// Outside a 3.1 document `const` is not a keyword, so inference
+	// must not fire.
+	globalState.is31 = false
+	family, format, ok := inferTypeFromConst(&openapi3.Schema{Const: "active"})
+	assert.False(t, ok)
+	assert.Empty(t, family)
+	assert.Empty(t, format)
+}
+
 // An OpenAPI 3.1 `type` list holding more than one type after "null" is
 // stripped is a multi-type union. Go has no type accepting exactly those
 // types, so the union maps to `any`.

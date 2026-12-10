@@ -10,6 +10,36 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for BigIntegerConst.
+const (
+	N5e09 BigIntegerConst = 5e+09
+)
+
+// Valid indicates whether the value is a known member of the BigIntegerConst enum.
+func (e BigIntegerConst) Valid() bool {
+	switch e {
+	case N5e09:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BooleanConst.
+const (
+	False BooleanConst = false
+)
+
+// Valid indicates whether the value is a known member of the BooleanConst enum.
+func (e BooleanConst) Valid() bool {
+	switch e {
+	case False:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Color.
 const (
 	Blue  Color = "b"
@@ -31,6 +61,36 @@ func (e Color) Valid() bool {
 	}
 }
 
+// Defines values for ConstHolderCount.
+const (
+	N42 ConstHolderCount = 42
+)
+
+// Valid indicates whether the value is a known member of the ConstHolderCount enum.
+func (e ConstHolderCount) Valid() bool {
+	switch e {
+	case N42:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConstHolderStatus.
+const (
+	ConstHolderStatusActive ConstHolderStatus = "active"
+)
+
+// Valid indicates whether the value is a known member of the ConstHolderStatus enum.
+func (e ConstHolderStatus) Valid() bool {
+	switch e {
+	case ConstHolderStatusActive:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FileSize.
 const (
 	SizeHuge  FileSize = 5000000000
@@ -43,6 +103,36 @@ func (e FileSize) Valid() bool {
 	case SizeHuge:
 		return true
 	case SizeSmall:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IntegerConst.
+const (
+	N0 IntegerConst = 0
+)
+
+// Valid indicates whether the value is a known member of the IntegerConst enum.
+func (e IntegerConst) Valid() bool {
+	switch e {
+	case N0:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NumberConst.
+const (
+	N15 NumberConst = 1.5
+)
+
+// Valid indicates whether the value is a known member of the NumberConst enum.
+func (e NumberConst) Valid() bool {
+	switch e {
+	case N15:
 		return true
 	default:
 		return false
@@ -111,21 +201,57 @@ func (e Severity) Valid() bool {
 
 // Defines values for Status.
 const (
-	Active Status = "active"
+	StatusActive Status = "active"
 )
 
 // Valid indicates whether the value is a known member of the Status enum.
 func (e Status) Valid() bool {
 	switch e {
-	case Active:
+	case StatusActive:
 		return true
 	default:
 		return false
 	}
 }
 
+// Defines values for StringConst.
+const (
+	StringConstActive StringConst = "active"
+)
+
+// Valid indicates whether the value is a known member of the StringConst enum.
+func (e StringConst) Valid() bool {
+	switch e {
+	case StringConstActive:
+		return true
+	default:
+		return false
+	}
+}
+
+// ArrayConst defines model for ArrayConst.
+type ArrayConst = any
+
+// BigIntegerConst defines model for BigIntegerConst.
+type BigIntegerConst int64
+
+// BooleanConst defines model for BooleanConst.
+type BooleanConst bool
+
 // Color defines model for Color.
 type Color string
+
+// ConstHolder defines model for ConstHolder.
+type ConstHolder struct {
+	Count  *ConstHolderCount  `json:"count,omitempty"`
+	Status *ConstHolderStatus `json:"status,omitempty"`
+}
+
+// ConstHolderCount defines model for ConstHolder.Count.
+type ConstHolderCount int
+
+// ConstHolderStatus defines model for ConstHolder.Status.
+type ConstHolderStatus string
 
 // Event defines model for Event.
 type Event map[string]any
@@ -183,6 +309,9 @@ type FlexibleId0 struct {
 // FlexibleId1 defines model for FlexibleId.1.
 type FlexibleId1 = any
 
+// IntegerConst defines model for IntegerConst.
+type IntegerConst int
+
 // Measurement defines model for Measurement.
 type Measurement struct {
 	NullableValue any `json:"nullableValue"`
@@ -192,6 +321,9 @@ type Measurement struct {
 
 // MixedOneOf defines model for MixedOneOf.
 type MixedOneOf = string
+
+// NumberConst defines model for NumberConst.
+type NumberConst float32
 
 // Pet defines model for Pet.
 type Pet struct {
@@ -223,6 +355,9 @@ type Severity int
 
 // Status defines model for Status.
 type Status string
+
+// StringConst defines model for StringConst.
+type StringConst string
 
 // UnionEnum defines model for UnionEnum.
 type UnionEnum = any

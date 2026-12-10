@@ -163,6 +163,33 @@ components:
       type: string
       const: active
 
+    # Standalone `const` WITHOUT `type` (issue #2567): the scalar type is
+    # inferred from the const value, so each of these generates the same
+    # typed newtype plus singleton constant as its explicitly typed
+    # equivalent, instead of `= any`. The paired properties on ConstHolder
+    # assert the same inference in property position.
+    StringConst:
+      const: active
+    IntegerConst:
+      const: 0
+    BooleanConst:
+      const: false
+    NumberConst:
+      const: 1.5
+    BigIntegerConst:
+      const: 5000000000
+    ConstHolder:
+      type: object
+      properties:
+        status:
+          const: active
+        count:
+          const: 42
+    # A non-scalar const has no Go scalar type to infer; it keeps the
+    # generic lowering.
+    ArrayConst:
+      const: [1, 2, 3]
+
     # ----------------------------------------------------------------------
     # enum-via-oneOf WITHOUT an outer scalar `type`: the type is inferred
     # from the per-branch `const` values (string family; must agree).
