@@ -205,8 +205,15 @@ func Generate(spec *openapi3.T, opts Configuration) (string, error) {
 
 	filterOperationsByTag(spec, opts)
 	filterOperationsByOperationID(spec, opts)
+	excludeSchemas, err := excludedSchemas(spec, opts.OutputOptions)
+	if err != nil {
+		return "", err
+	}
 	if !opts.OutputOptions.SkipPrune {
 		pruneUnusedComponents(spec)
+		if err := checkIncludedSchemasArePresent(spec, opts.OutputOptions); err != nil {
+			return "", err
+		}
 	}
 
 	// Reject spec values that cannot be represented in the generated Go source
@@ -357,7 +364,7 @@ func Generate(spec *openapi3.T, opts Configuration) (string, error) {
 	// `models: true`-alone configs and break downstream code in the wild).
 	var typeDefinitions, constantDefinitions string
 	if opts.Generate.Models {
-		componentTypes, err := collectComponentTypes(t, spec, opts.OutputOptions.ExcludeSchemas)
+		componentTypes, err := collectComponentTypes(t, spec, excludeSchemas)
 		if err != nil {
 			return "", fmt.Errorf("error collecting component types: %w", err)
 		}
@@ -385,7 +392,7 @@ func Generate(spec *openapi3.T, opts Configuration) (string, error) {
 			return "", fmt.Errorf("error generating constants: %w", err)
 		}
 
-		imprts, err := GetTypeDefinitionsImports(spec, opts.OutputOptions.ExcludeSchemas)
+		imprts, err := GetTypeDefinitionsImports(spec, excludeSchemas)
 		if err != nil {
 			return "", fmt.Errorf("error getting type definition imports: %w", err)
 		}
