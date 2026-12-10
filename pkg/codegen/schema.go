@@ -1088,11 +1088,12 @@ func inferEnumViaOneOfType(refs openapi3.SchemaRefs) (*openapi3.Types, string, b
 //
 // It reports false -- leaving the schema as-is -- when there is no
 // scalar const to read a family off: a non-scalar const (array,
-// object, null), an inexact integer at or beyond 2^53, or a schema
-// that already declares a `type`. A typeless integer const wide enough
-// to need `int64` gets that format, matching the enum-via-oneOf
-// widening; a fractional const is a `number` and follows the number
-// type mapping.
+// object, null), an inexact integer at or beyond 2^53, a schema that
+// already declares a `type`, or an inferred type whose Go form cannot
+// hold a constant (see constInferenceGoType). A typeless integer const
+// wide enough to need `int64` gets that format, matching the
+// enum-via-oneOf widening; a fractional const is a `number` and
+// follows the number type mapping.
 func inferTypeFromConst(schema *openapi3.Schema) (family, format string, ok bool) {
 	if !globalState.is31 || schema == nil || schema.Const == nil || schema.Type != nil {
 		return "", "", false
@@ -1107,7 +1108,63 @@ func inferTypeFromConst(schema *openapi3.Schema) (family, format string, ok bool
 	if f, isFloat := schema.Const.(float64); isFloat && family == "integer" && !constIsExactInteger(f) {
 		return "", "", false
 	}
+	// Inference sends the schema down the scalar const/enum path, whose
+	// constants GenerateEnums emits as Go `const` declarations. A format
+	// that resolves to a struct (date -> openapi_types.Date, date-time ->
+	// time.Time) or a slice (byte -> []byte) has no Go constant form, so
+	// such a typeless const keeps the generic `any` lowering it had before
+	// inference rather than failing generation (PR #2712 Greptile P1).
+	// A declared `type` is unaffected: it already took that path.
+	effectiveFormat := format
+	if schema.Format != "" {
+		effectiveFormat = schema.Format
+	}
+	goType := constInferenceGoType(family, schema, effectiveFormat)
+	if goType == "" || !isConstCapableGoType(family, goType) {
+		return "", "", false
+	}
 	return family, format, true
+}
+
+// constInferenceGoType resolves the Go type a typeless const schema would
+// get for the inferred family, through the same type mapping (and, for
+// strings, the same 3.1 content synthesis) oapiSchemaToGoType applies.
+// It reports "" for a family with no such mapping.
+func constInferenceGoType(family string, schema *openapi3.Schema, format string) string {
+	switch family {
+	case "integer":
+		return globalState.typeMapping.Integer.Resolve(format).Type
+	case "number":
+		return globalState.typeMapping.Number.Resolve(format).Type
+	case "boolean":
+		return globalState.typeMapping.Boolean.Resolve(format).Type
+	case "string":
+		resolvedFormat := format
+		if globalState.is31 && resolvedFormat == "" {
+			switch {
+			case schema.ContentMediaType != "":
+				resolvedFormat = "binary"
+			case schema.ContentEncoding == "base64":
+				resolvedFormat = "byte"
+			}
+		}
+		return globalState.typeMapping.String.Resolve(resolvedFormat).Type
+	}
+	return ""
+}
+
+// isConstCapableGoType reports whether values of the inferred family can
+// be emitted as typed Go constants of goType by GenerateEnums: a quoted
+// string, or a number/boolean literal for the numeric and boolean
+// families. A string-family Go type other than exactly "string" (Date,
+// time.Time, UUID, []byte, any user override, ...) is emitted unquoted
+// and rejected there unless the value happens to spell a number or
+// boolean, and struct/slice types cannot be Go constants at all.
+func isConstCapableGoType(family, goType string) bool {
+	if family == "string" {
+		return goType == "string"
+	}
+	return goType != "" && !strings.ContainsAny(goType, ".[] ")
 }
 
 // constScalarFamily classifies one `const` value into the OpenAPI scalar

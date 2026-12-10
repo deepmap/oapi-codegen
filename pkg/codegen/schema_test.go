@@ -793,10 +793,10 @@ func TestInferEnumViaOneOfType(t *testing.T) {
 // that already declare a type, on non-scalars, or on integers the parser
 // could not carry faithfully.
 func TestInferTypeFromConst(t *testing.T) {
-	// inferTypeFromConst is gated on the 3.1 document flag.
-	oldIs31 := globalState.is31
+	// inferTypeFromConst is gated on the 3.1 document flag and reads the
+	// type mapping, so start from the state Generate installs.
+	resetGlobalState(t)
 	globalState.is31 = true
-	t.Cleanup(func() { globalState.is31 = oldIs31 })
 
 	for _, tc := range []struct {
 		name       string
@@ -820,6 +820,13 @@ func TestInferTypeFromConst(t *testing.T) {
 		{name: "null const has no scalar family", in: &openapi3.Schema{Const: nil}},
 		{name: "inexact integer is not guessed", in: &openapi3.Schema{Const: float64(1 << 53)}},
 		{name: "uint64 max arrives inexact", in: &openapi3.Schema{Const: float64(18446744073709551615)}},
+		// A format that resolves to a non-constant Go type (Date,
+		// time.Time, ...) cannot take the scalar-constant path: GenerateEnums
+		// emits `const X T = ...`, and Go constants cannot hold structs.
+		// Such typeless consts keep the generic `any` lowering they had
+		// before inference (PR #2712 Greptile P1).
+		{name: "date format has no constant Go type", in: &openapi3.Schema{Const: "2026-12-10", Format: "date"}},
+		{name: "date-time format has no constant Go type", in: &openapi3.Schema{Const: "2026-12-10T00:00:00Z", Format: "date-time"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			family, format, ok := inferTypeFromConst(tc.in)
@@ -836,6 +843,45 @@ func TestInferTypeFromConst(t *testing.T) {
 	assert.False(t, ok)
 	assert.Empty(t, family)
 	assert.Empty(t, format)
+}
+
+// TestTypelessFormattedConstGeneratesWithoutError is the end-to-end
+// regression for PR #2712 (Greptile P1): a typeless 3.1 const carrying a
+// format that maps to a non-constant Go type (date -> openapi_types.Date,
+// date-time -> time.Time) previously generated `any`, but the inference
+// sent it through the scalar-constant path, where GenerateEnums rejected
+// the value as neither a number nor a boolean literal and generation
+// stopped. Generation must succeed and keep the `any` lowering.
+func TestTypelessFormattedConstGeneratesWithoutError(t *testing.T) {
+	spec := `openapi: "3.1.0"
+info:
+  title: t
+  version: "1.0"
+paths: {}
+components:
+  schemas:
+    DateConst:
+      const: "2026-12-10"
+      format: date
+    DateTimeConst:
+      const: "2026-12-10T00:00:00Z"
+      format: date-time
+    Holder:
+      type: object
+      properties:
+        day:
+          const: "2026-12-10"
+          format: date
+        stamp:
+          const: "2026-12-10T00:00:00Z"
+          format: date-time
+`
+	opts := Configuration{PackageName: "api", Generate: GenerateOptions{Models: true}, OutputOptions: OutputOptions{SkipPrune: true}}
+
+	code := generateFromSpec(t, spec, opts)
+	assert.Contains(t, code, "type DateConst = any")
+	assert.Contains(t, code, "type DateTimeConst = any")
+	assert.NotContains(t, code, "openapi_types.Date")
 }
 
 // An OpenAPI 3.1 `type` list holding more than one type after "null" is
